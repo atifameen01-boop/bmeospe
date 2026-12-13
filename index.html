@@ -1,0 +1,1884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BME OSPE-USMLE | OSPE Generator & Simulator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Medical & UI Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- D3.js for Medical & Physiological Graph Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <!-- docx.js for exporting complete OSPE circuits to Microsoft Word (.docx) -->
+    <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+    <!-- JSZip for parsing .PPTX and .DOCX lecture files client-side -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- PDF.js for extracting text from uploaded .PDF lecture notes -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            background-image:
+                radial-gradient(at 12% 8%, rgba(14, 165, 233, 0.14) 0px, transparent 48%),
+                radial-gradient(at 88% 14%, rgba(99, 102, 241, 0.12) 0px, transparent 50%),
+                radial-gradient(at 72% 88%, rgba(16, 185, 129, 0.10) 0px, transparent 46%),
+                linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+            background-attachment: fixed;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+            50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+        }
+        .timer-critical {
+            animation: pulse-red 1.5s infinite;
+        }
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background-color: #ffffff !important;
+                background-image: none !important;
+            }
+            #print-area {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col space-y-2 no-print"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-lime-400 text-slate-950 p-2 rounded-xl shadow">
+                    <i class="fa-solid fa-stethoscope text-lg"></i>
+                </div>
+                <div>
+                    <span class="font-extrabold text-lg tracking-tight">BME <span class="text-lime-300">OSPE-USMLE</span></span>
+                    <span class="hidden sm:inline-block text-xs text-slate-400 ml-2 border-l border-slate-700 pl-2">MBBS Competency & Step 1/2 CK Builder</span>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex items-center space-x-1 sm:space-x-2 bg-slate-800 p-1 rounded-xl">
+                <button id="tab-generator" onclick="switchTab('generator')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-lime-400 text-slate-950 shadow transition">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>Generator
+                </button>
+                <button id="tab-simulator" onclick="switchTab('simulator')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition">
+                    <i class="fa-solid fa-stopwatch mr-1.5"></i>Exam Simulator
+                </button>
+                <button id="tab-bank" onclick="switchTab('bank')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition flex items-center">
+                    <i class="fa-solid fa-folder-open mr-1.5"></i>Station Bank
+                    <span id="bank-count" class="ml-1.5 bg-slate-700 text-lime-300 text-[10px] font-bold px-1.5 py-0.5 rounded-full">3</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ========================================== -->
+        <!-- TAB 1: AI 5-STATION OSPE GENERATOR         -->
+        <!-- ========================================== -->
+        <section id="view-generator" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                <!-- Left Control Panel -->
+                <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5 no-print">
+                    <div class="border-b border-slate-100 pb-3">
+                        <h2 class="text-base font-bold text-slate-900 flex items-center">
+                            <i class="fa-solid fa-sliders text-lime-600 mr-2"></i>Configure 5-Station OSPE Circuit
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-1">Generates 5 distinct USMLE-aligned OSPE stations with graphs/visuals & .DOCX export.</p>
+                    </div>
+
+                    <form onsubmit="handleGenerateOSPE(event)" class="space-y-4">
+                        <!-- MBBS Subject Selector -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">MBBS Subject</label>
+                            <select id="input-subject" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-sky-500 outline-none">
+                                <optgroup label="Pre-Clinical (Phase I)">
+                                    <option value="Human Anatomy">Human Anatomy</option>
+                                    <option value="Medical Physiology">Medical Physiology</option>
+                                    <option value="Medical Biochemistry">Medical Biochemistry</option>
+                                </optgroup>
+                                <optgroup label="Para-Clinical (Phase II)">
+                                    <option value="Pathology" selected>Pathology</option>
+                                    <option value="Pharmacology">Pharmacology</option>
+                                    <option value="Microbiology">Microbiology</option>
+                                    <option value="Forensic Medicine & Toxicology">Forensic Medicine & Toxicology</option>
+                                </optgroup>
+                                <optgroup label="Clinical (Phase III)">
+                                    <option value="Community Medicine">Community Medicine (Biostats/Epi)</option>
+                                    <option value="Internal Medicine">Internal Medicine</option>
+                                    <option value="General Surgery">General Surgery</option>
+                                    <option value="Obstetrics & Gynecology">Obstetrics & Gynecology</option>
+                                    <option value="Pediatrics">Pediatrics</option>
+                                    <option value="Ophthalmology & ENT">Ophthalmology & ENT</option>
+                                </optgroup>
+                            </select>
+                        </div>
+
+                        <!-- Station Type -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Primary Station Format</label>
+                            <select id="input-type" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-sky-500 outline-none">
+                                <option value="Integrated Clinical + Graph / Visual Circuit">Integrated Clinical + Graph / Visual Circuit</option>
+                                <option value="Diagnostic Data / Lab / ECG / Graph Interpretation">Diagnostic Data / Lab / ECG / Graph Interpretation</option>
+                                <option value="Visual / Specimen / Slide / Radiology Spotter">Visual / Specimen / Slide / Radiology Spotter</option>
+                                <option value="Procedure / Instrument / Emergency Management">Procedure / Instrument / Emergency Management</option>
+                            </select>
+                        </div>
+
+                        <!-- Topic Input -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Topic / Organ System / Concept</label>
+                            <input type="text" id="input-topic" value="Ischemic Heart Disease & Cardiac Pressure-Volume Loops"
+                                placeholder="e.g., Nephrotic Syndrome, Autonomic Pharmacology, Spirometry..."
+                                class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:ring-2 focus:ring-sky-500 outline-none">
+                            
+                            <!-- Quick High-Yield Topic Pills -->
+                            <div class="flex flex-wrap gap-1.5 mt-2">
+                                <button type="button" onclick="setQuickTopic('Cardiac Pressure-Volume Loops & Heart Failure', 'Medical Physiology')" class="text-[11px] bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-800 px-2 py-1 rounded-lg transition">PV Loops</button>
+                                <button type="button" onclick="setQuickTopic('Dose-Response Curves & Competitive Antagonism', 'Pharmacology')" class="text-[11px] bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-800 px-2 py-1 rounded-lg transition">Dose-Response</button>
+                                <button type="button" onclick="setQuickTopic('Obstructive vs Restrictive Spirometry Loops', 'Internal Medicine')" class="text-[11px] bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-800 px-2 py-1 rounded-lg transition">Spirometry</button>
+                                <button type="button" onclick="setQuickTopic('Michaelis-Menten Enzyme Kinetics & Inhibitors', 'Medical Biochemistry')" class="text-[11px] bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-800 px-2 py-1 rounded-lg transition">Enzyme Kinetics</button>
+                            </div>
+                        </div>
+
+                        <!-- Lecture Notes Upload (PDF, PPTX, DOCX, TXT) -->
+                        <div class="bg-sky-50/70 border border-dashed border-sky-300 rounded-xl p-3 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <label class="block text-xs font-bold uppercase tracking-wider text-sky-900">
+                                    <i class="fa-solid fa-file-arrow-up mr-1 text-lime-600"></i>Upload Lecture Notes (Optional)
+                                </label>
+                                <span class="text-[10px] font-semibold text-sky-700 bg-white px-2 py-0.5 rounded border border-sky-200">PDF • PPTX • DOCX</span>
+                            </div>
+                            <input type="file" id="input-lecture-file" accept=".pdf,.pptx,.docx,.txt" onchange="handleLectureFileUpload(event)"
+                                class="block w-full text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-600 file:text-white hover:file:bg-sky-700 cursor-pointer">
+                            <div id="lecture-file-status" class="hidden flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-sky-200 text-xs">
+                                <span id="lecture-file-name" class="font-medium text-slate-700 truncate max-w-[200px]"></span>
+                                <button type="button" onclick="clearLectureFile()" class="text-red-500 hover:text-red-700 font-bold ml-2" title="Remove file">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Visual & Graph Mode -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Stimulus Mode</label>
+                                <select id="input-visual-mode" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-800 outline-none">
+                                    <option value="AUTO" selected>Auto-Select Best</option>
+                                    <option value="GRAPH">Force Data Graphs</option>
+                                    <option value="IMAGE">Force Specimen/Img</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">USMLE Level</label>
+                                <select id="input-usmle" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-800 outline-none">
+                                    <option value="Integrated Step 1 + Step 2">Step 1 + Step 2 CK</option>
+                                    <option value="Step 1 (Mechanisms & Basic Science)">USMLE Step 1</option>
+                                    <option value="Step 2 CK (Diagnosis & Management)">USMLE Step 2 CK</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Image Subject / Etiology Lens -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Image Subject / Etiology Lens</label>
+                            <select id="input-image-subject" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:ring-2 focus:ring-sky-500 outline-none">
+                                <option value="AUTO" selected>Match Station Topic Automatically</option>
+                                <option value="Microbiology (Bacterial / Viral / Fungal)">Microbiology (Bacterial / Viral / Fungal)</option>
+                                <option value="Histopathology & Gross Pathology">Histopathology & Gross Pathology</option>
+                                <option value="Biochemistry & Metabolic Pathways">Biochemistry & Metabolic Pathways</option>
+                                <option value="Anatomy & Medical Imaging (X-Ray/CT/MRI)">Anatomy & Medical Imaging (X-Ray/CT/MRI)</option>
+                                <option value="Pharmacology & Cellular Mechanism">Pharmacology & Cellular Mechanism</option>
+                                <option value="Clinical Bedside & ECG / Vital Signs">Clinical Bedside & ECG / Vital Signs</option>
+                            </select>
+                            <p class="text-[11px] text-slate-500 mt-1">Controls what the generated image depicts (e.g., viral/bacterial findings vs. pathology or biochemistry).</p>
+                        </div>
+
+                        <!-- Station Duration -->
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Time Per Station</label>
+                            <select id="input-timer" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 outline-none">
+                                <option value="240">4 Minutes (Standard Spotter)</option>
+                                <option value="300" selected>5 Minutes (USMLE OSPE Standard)</option>
+                                <option value="420">7 Minutes (Complex Clinical Case)</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" id="btn-generate" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-bolt"></i>
+                            <span>Generate 5 OSPE Stations</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Right Station Preview & Circuit Panel -->
+                <div class="lg:col-span-8">
+                    <!-- Loading State -->
+                    <div id="generator-loading" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center space-y-4">
+                        <div class="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin mx-auto"></div>
+                        <h3 class="text-base font-bold text-slate-800" id="loading-status-text">Synthesizing 5-Station USMLE OSPE Circuit...</h3>
+                        <p class="text-xs text-slate-500 max-w-md mx-auto">Generating clinical vignettes, physiological graphs, diagnostic findings, 10-mark tasks, and examiner checklists for all 5 stations.</p>
+                    </div>
+
+                    <!-- Generated Station Preview Container -->
+                    <div id="generated-preview-container" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <!-- 5-Station Circuit Switcher Bar -->
+                        <div class="bg-slate-900 text-white px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 no-print">
+                            <div id="circuit-tabs" class="flex items-center space-x-1.5 overflow-x-auto">
+                                <!-- Station 1-5 tabs rendered dynamically -->
+                            </div>
+                            <span class="text-[11px] font-mono text-sky-400" id="circuit-summary-label">5-Station OSPE Circuit</span>
+                        </div>
+
+                        <!-- Action Toolbar -->
+                        <div class="bg-slate-100 border-b border-slate-200 px-5 py-3 flex flex-wrap items-center justify-between gap-2 no-print">
+                            <div class="flex items-center space-x-2">
+                                <span class="px-2.5 py-1 bg-sky-600 text-white text-xs font-bold rounded-lg uppercase" id="preview-badge-subject">Pathology</span>
+                                <span class="px-2.5 py-1 bg-indigo-100 text-indigo-800 text-xs font-semibold rounded-lg" id="preview-badge-usmle">Step 1 & 2</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button onclick="launchCurrentInSimulator()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm transition flex items-center">
+                                    <i class="fa-solid fa-play mr-1.5"></i>Simulate Station
+                                </button>
+                                <select id="station-image-subject-select" aria-label="Image Subject" class="bg-white border border-amber-300 text-slate-800 text-xs font-semibold px-2 py-1.5 rounded-lg outline-none">
+                                    <option value="AUTO">Img Subject: Auto</option>
+                                    <option value="Microbiology (Bacterial / Viral / Fungal)">Microbiology (Bacterial/Viral)</option>
+                                    <option value="Histopathology & Gross Pathology">Pathology (Gross/Histo)</option>
+                                    <option value="Biochemistry & Metabolic Pathways">Biochemistry</option>
+                                    <option value="Anatomy & Medical Imaging (X-Ray/CT/MRI)">Anatomy / Imaging</option>
+                                    <option value="Pharmacology & Cellular Mechanism">Pharmacology</option>
+                                    <option value="Clinical Bedside & ECG / Vital Signs">Clinical / ECG</option>
+                                </select>
+                                <button onclick="regenerateStationImage()" id="btn-regen-image" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm transition flex items-center">
+                                    <i class="fa-solid fa-image mr-1.5"></i>Regenerate Image
+                                </button>
+                                <button onclick="downloadCircuitDocx()" id="btn-download-docx" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm transition flex items-center">
+                                    <i class="fa-solid fa-file-word mr-1.5"></i>Download 5 OSPEs (.DOCX)
+                                </button>
+                                <button onclick="saveCurrentCircuit()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm transition flex items-center">
+                                    <i class="fa-solid fa-bookmark mr-1.5 text-sky-600"></i>Save All 5
+                                </button>
+                                <button onclick="window.print()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm transition flex items-center">
+                                    <i class="fa-solid fa-print mr-1.5"></i>Print
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Printable OSPE Station Content -->
+                        <div id="print-area" class="p-6 sm:p-8 space-y-6">
+                            <!-- Header -->
+                            <div class="border-b border-slate-200 pb-4 flex justify-between items-start">
+                                <div>
+                                    <p class="text-xs font-bold uppercase tracking-widest text-sky-600 mb-1" id="station-meta-type">OSPE STATION • VISUAL / SPECIMEN SPOTTER</p>
+                                    <h1 class="text-2xl font-extrabold text-slate-900" id="station-title">Acute Transmural Myocardial Infarction (Coagulative Necrosis)</h1>
+                                </div>
+                                <div class="text-right bg-slate-100 px-3 py-2 rounded-xl border border-slate-200">
+                                    <span class="block text-[10px] font-bold uppercase text-slate-500">Time Allotted</span>
+                                    <span class="font-mono font-bold text-slate-800 text-sm" id="station-time-display">05:00 min</span>
+                                </div>
+                            </div>
+
+                            <!-- Candidate Instructions & Clinical Vignette -->
+                            <div class="bg-sky-50/60 border-l-4 border-sky-600 p-4 rounded-r-xl space-y-2">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-sky-900 flex items-center">
+                                    <i class="fa-solid fa-user-doctor mr-1.5"></i>Candidate Instructions & USMLE Clinical Vignette
+                                </h3>
+                                <p class="text-sm text-slate-800 leading-relaxed" id="station-vignette">
+                                    A 62-year-old male with a history of hypertension and 40-pack-year smoking presents to the emergency department with severe crushing substernal chest pain radiating to his left jaw for 2 hours. Despite thrombolytic therapy, he develops refractory ventricular fibrillation and expires 3 days later. Examine the gross cardiac specimen and histological findings provided at this station.
+                                </p>
+                            </div>
+
+                            <!-- Visual Stimulus / Specimen / Lab Data Box -->
+                            <div id="station-visual-box" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center bg-slate-50 border border-slate-200 text-slate-800 p-4 rounded-2xl">
+                                <div class="relative rounded-xl overflow-hidden bg-white min-h-[210px] flex items-center justify-center border border-slate-200 shadow-xs p-2">
+                                    <img id="station-image" src="" alt="OSPE Specimen" class="w-full h-full object-cover rounded-lg hidden">
+                                    <!-- Dynamic D3 Medical Graph Container -->
+                                    <div id="station-d3-graph" class="w-full h-52 hidden"></div>
+                                    <!-- Fallback / Custom SVG Diagram -->
+                                    <div id="station-svg-fallback" class="p-2 text-center w-full">
+                                        <svg viewBox="0 0 320 180" class="w-full h-40 mx-auto">
+                                            <rect width="320" height="180" rx="12" fill="#ffffff"/>
+                                            <!-- Stylized Cross-Section of Left Ventricle with Anterior Wall Infarct -->
+                                            <circle cx="160" cy="90" r="65" fill="#b91c1c" stroke="#7f1d1d" stroke-width="3"/>
+                                            <circle cx="160" cy="90" r="32" fill="#ffffff"/>
+                                            <!-- Pale Yellow-Tan Infarct Zone -->
+                                            <path d="M 115 45 Q 160 20 205 45 L 185 68 Q 160 55 135 68 Z" fill="#fef08a" stroke="#ca8a04" stroke-width="1.5"/>
+                                            <text x="160" y="170" fill="#475569" font-size="11" text-anchor="middle" font-family="monospace">Transverse Ventricular Section: Pale Yellow Anterior Wall</text>
+                                        </svg>
+                                    </div>
+                                </div>
+                                <div class="space-y-2 p-2">
+                                    <span class="text-xs font-bold uppercase tracking-wider text-sky-700">Station Stimulus / Lab Findings</span>
+                                    <p class="text-sm text-slate-700 leading-relaxed" id="station-visual-desc">
+                                        <strong>Gross:</strong> Transverse section of the heart showing a well-demarcated yellow-tan softened area in the anterior wall of the left ventricle with a hyperemic border.<br>
+                                        <strong>Microscopy:</strong> Anucleate eosinophilic myocytes with loss of cross-striations and dense neutrophilic infiltrate.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- OSPE Questions (Multi-Step USMLE Style) -->
+                            <div class="space-y-4">
+                                <h3 class="text-sm font-bold uppercase tracking-wider text-slate-800 border-b border-slate-200 pb-2">
+                                    <i class="fa-solid fa-list-check text-lime-600 mr-1.5"></i>Station Tasks & Questions (10 Marks Total)
+                                </h3>
+                                <div id="station-questions-list" class="space-y-3">
+                                    <!-- Populated dynamically -->
+                                </div>
+                            </div>
+
+                            <!-- Examiner Key & Grading Checklist (Toggleable for Self-Study) -->
+                            <div class="pt-4 border-t border-slate-200">
+                                <div class="flex items-center justify-between mb-3 no-print">
+                                    <h3 class="text-sm font-bold uppercase tracking-wider text-emerald-800">
+                                        <i class="fa-solid fa-clipboard-check mr-1.5"></i>Examiner Answer Key & OSPE Marking Checklist
+                                    </h3>
+                                    <button type="button" onclick="toggleAnswerKey()" id="btn-toggle-key" class="text-xs font-semibold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 px-3 py-1 rounded-lg transition">
+                                        Hide Answer Key
+                                    </button>
+                                </div>
+
+                                <div id="answer-key-content" class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5 space-y-4">
+                                    <div id="station-answers-list" class="space-y-3 text-sm">
+                                        <!-- Populated dynamically -->
+                                    </div>
+                                    
+                                    <!-- USMLE High-Yield Pearl -->
+                                    <div class="bg-white p-3.5 rounded-xl border border-emerald-200 shadow-sm">
+                                        <span class="text-xs font-bold uppercase text-indigo-700 block mb-1">
+                                            <i class="fa-solid fa-gem mr-1"></i>USMLE Step 1 / Step 2 CK High-Yield Pearl
+                                        </span>
+                                        <p class="text-xs text-slate-700 leading-relaxed" id="station-pearl">
+                                            At 3–7 days post-MI, macrophages begin phagocytosing dead myocytes, softening the myocardium and creating the highest risk window for catastrophic mechanical complications: free wall rupture (cardiac tamponade), interventricular septal rupture, and papillary muscle rupture (acute mitral regurgitation).
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: TIMED OSPE EXAM SIMULATOR           -->
+        <!-- ========================================== -->
+        <section id="view-simulator" class="hidden space-y-6">
+            <!-- Simulator Top Bar (Timer & Station Switcher) -->
+            <div id="sim-header" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-indigo-100 text-indigo-700 p-2.5 rounded-xl">
+                        <i class="fa-solid fa-graduation-cap text-xl"></i>
+                    </div>
+                    <div>
+                        <span class="text-xs font-bold uppercase text-slate-400">Active Exam Mode</span>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900" id="sim-station-title">Station 1: Acute Myocardial Infarction</h2>
+                    </div>
+                </div>
+
+                <!-- Countdown Timer -->
+                <div id="sim-timer-box" class="flex items-center space-x-4 bg-slate-900 text-white px-5 py-2.5 rounded-xl shadow-inner">
+                    <div class="text-center">
+                        <span class="block text-[10px] uppercase tracking-wider text-slate-400">Time Remaining</span>
+                        <span id="sim-timer-clock" class="font-mono text-2xl font-bold text-sky-400">05:00</span>
+                    </div>
+                    <div class="flex space-x-1.5">
+                        <button onclick="toggleSimTimer()" id="btn-sim-pause" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs" title="Pause/Resume">
+                            <i class="fa-solid fa-pause"></i>
+                        </button>
+                        <button onclick="resetSimTimer()" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs" title="Reset Timer">
+                            <i class="fa-solid fa-rotate-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Simulator Split Workspace -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Left: Clinical Stem & Visual -->
+                <div class="lg:col-span-6 space-y-4">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 bg-sky-100 text-sky-800 text-xs font-bold rounded-lg" id="sim-subject-badge">Pathology</span>
+                            <span class="text-xs text-slate-500 font-medium" id="sim-usmle-badge">USMLE Integrated</span>
+                        </div>
+                        <p class="text-sm text-slate-800 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-200" id="sim-vignette"></p>
+                        
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-slate-800 space-y-3">
+                            <div id="sim-visual-container" class="rounded-lg overflow-hidden bg-white border border-slate-200 flex items-center justify-center min-h-[180px]">
+                                <!-- Cloned image or SVG -->
+                            </div>
+                            <p class="text-xs text-slate-700 leading-relaxed" id="sim-visual-desc"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Interactive Student Response & Self-Grading -->
+                <div class="lg:col-span-6 space-y-4">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5">
+                        <h3 class="text-base font-bold text-slate-900 border-b border-slate-200 pb-2">
+                            Candidate Response Sheet
+                        </h3>
+                        
+                        <div id="sim-questions-form" class="space-y-4">
+                            <!-- Textareas for student answers -->
+                        </div>
+
+                        <div class="pt-2 flex items-center justify-between gap-3">
+                            <button onclick="submitSimAnswers()" id="btn-sim-submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow transition flex items-center justify-center space-x-2">
+                                <i class="fa-solid fa-check-double"></i>
+                                <span>Complete Station & Reveal Rubric</span>
+                            </button>
+                        </div>
+
+                        <!-- Post-Submission Grading Checklist -->
+                        <div id="sim-grading-panel" class="hidden space-y-4 pt-4 border-t-2 border-emerald-500">
+                            <div class="flex items-center justify-between bg-emerald-50 p-3 rounded-xl border border-emerald-200">
+                                <div>
+                                    <h4 class="text-sm font-bold text-emerald-900">Self-Assessment OSPE Checklist</h4>
+                                    <p class="text-xs text-emerald-700">Check each item you correctly identified in your response:</p>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-xs font-bold uppercase text-emerald-700 block">Your Score</span>
+                                    <span id="sim-score-display" class="text-xl font-extrabold text-emerald-900">0 / 10</span>
+                                </div>
+                            </div>
+
+                            <div id="sim-checklist-items" class="space-y-2.5">
+                                <!-- Interactive checkboxes for rubric items -->
+                            </div>
+
+                            <div class="bg-indigo-50 p-4 rounded-xl border border-indigo-100">
+                                <span class="text-xs font-bold uppercase text-indigo-800 block mb-1">High-Yield USMLE Takeaway</span>
+                                <p id="sim-pearl" class="text-xs text-slate-700 leading-relaxed"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 3: SAVED STATION BANK                  -->
+        <!-- ========================================== -->
+        <section id="view-bank" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4 mb-6">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900">MBBS OSPE Station Repository</h2>
+                        <p class="text-xs text-slate-500">Select any pre-built or AI-generated station to review, print, or run in timed exam mode.</p>
+                    </div>
+                    <!-- Subject Filter -->
+                    <select id="bank-filter-subject" onchange="renderStationBank()" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 outline-none">
+                        <option value="ALL">All MBBS Subjects</option>
+                        <option value="Human Anatomy">Human Anatomy</option>
+                        <option value="Medical Physiology">Medical Physiology</option>
+                        <option value="Medical Biochemistry">Medical Biochemistry</option>
+                        <option value="Pathology">Pathology</option>
+                        <option value="Pharmacology">Pharmacology</option>
+                        <option value="Microbiology">Microbiology</option>
+                        <option value="Forensic Medicine & Toxicology">Forensic Medicine</option>
+                        <option value="Community Medicine">Community Medicine</option>
+                        <option value="Internal Medicine">Internal Medicine</option>
+                        <option value="General Surgery">General Surgery</option>
+                        <option value="Obstetrics & Gynecology">OBGYN</option>
+                        <option value="Pediatrics">Pediatrics</option>
+                    </select>
+                </div>
+
+                <div id="bank-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    <!-- Cards populated dynamically -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-auto no-print">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500 space-y-1">
+            <div>BME OSPE-USMLE • Competency-Based MBBS Practical Assessments & USMLE Step 1 / Step 2 CK Preparation</div>
+            <div class="font-medium text-slate-600">&copy; Atif Amin Baig, University of Tabuk</div>
+        </div>
+    </footer>
+
+    <script>
+        // =========================================================================
+        // 1. STATE & PRE-LOADED HIGH-YIELD MBBS OSPE STATIONS
+        // =========================================================================
+        const defaultStations = [
+            {
+                id: 'st-1',
+                subject: 'Pathology',
+                type: 'Visual / Specimen / Slide Spotter',
+                usmle: 'Integrated Step 1 + Step 2',
+                timer: 300,
+                title: 'Acute Transmural Myocardial Infarction (Coagulative Necrosis)',
+                vignette: 'A 62-year-old male with hypertension and a 40-pack-year smoking history presents with severe crushing substernal chest pain radiating to his left jaw for 2 hours. Despite thrombolytic therapy, he develops refractory arrhythmia and expires 4 days later. Examine the gross cardiac specimen and microscopic findings.',
+                visualDesc: 'Gross: Transverse section of the ventricles showing a well-demarcated yellow-tan softened area in the anterior wall of the left ventricle with a hyperemic border. Microscopy: Anucleate eosinophilic myocytes with dense neutrophilic infiltrate.',
+                imageUrl: '',
+                svgType: 'mi',
+                questions: [
+                    { q: 'Identify the pathological process and the most likely occluded coronary artery.', marks: 2 },
+                    { q: 'Based on the gross yellow-tan appearance and dense neutrophilic infiltrate, estimate the post-infarction timeline.', marks: 2 },
+                    { q: 'Which serum cardiac biomarker rises within 2–4 hours and remains elevated for 7–10 days?', marks: 2 },
+                    { q: 'State two life-threatening mechanical complications that peak during this exact histological phase (Days 3–7).', marks: 4 }
+                ],
+                answers: [
+                    { point: 'Coagulative necrosis (Acute anterior wall MI) due to occlusion of the Left Anterior Descending (LAD) artery.', marks: 2 },
+                    { point: '3 to 7 days post-infarction (neutrophils peak at days 1–3; macrophage phagocytosis begins days 3–7 yielding yellow softening).', marks: 2 },
+                    { point: 'Cardiac Troponin I (cTnI) or Troponin T (cTnT).', marks: 2 },
+                    { point: '1) Left ventricular free wall rupture leading to hemopericardium/cardiac tamponade; 2) Interventricular septal rupture (new holosystolic murmur + left-to-right shunt) or Papillary muscle rupture (acute severe mitral regurgitation).', marks: 4 }
+                ],
+                pearl: 'At 3–7 days post-MI, macrophage-mediated enzymatic digestion softens the necrotic myocardium, creating the highest risk window for free wall, septal, or papillary muscle rupture.'
+            },
+            {
+                id: 'st-2',
+                subject: 'Internal Medicine',
+                type: 'Diagnostic Data / Lab / ECG / Graph Interpretation',
+                usmle: 'Step 2 CK (Diagnosis & Next Best Step)',
+                timer: 240,
+                title: 'Severe Hyperkalemia ECG & Emergency Cardioprotection',
+                vignette: 'A 58-year-old male with Stage 5 Chronic Kidney Disease (CKD) who missed two consecutive hemodialysis sessions presents to the emergency room with generalized muscle weakness and palpitations. Serum K+ is 7.4 mEq/L. Review the rhythm strip at this station.',
+                visualDesc: '12-Lead ECG Rhythm Strip: Tall, narrow, symmetrically peaked T waves in precordial leads, prolonged PR interval, flattened P waves, and widening of the QRS complex (>140 ms).',
+                imageUrl: '',
+                svgType: 'ecg',
+                graphData: {
+                    chartTitle: 'Serum K+ vs. Cardiac Conduction Velocity & Resting Potential',
+                    xLabel: 'Serum Potassium [K+] (mEq/L)',
+                    yLabel: 'Membrane Excitability (%)',
+                    xMin: 3, xMax: 9, yMin: 0, yMax: 120,
+                    series: [
+                        {
+                            name: 'Conduction Velocity',
+                            color: '#38bdf8',
+                            points: [{x: 3.5, y: 98}, {x: 4.5, y: 100}, {x: 5.5, y: 92}, {x: 6.5, y: 74}, {x: 7.5, y: 48}, {x: 8.5, y: 20}]
+                        },
+                        {
+                            name: 'T-Wave Amplitude Index',
+                            color: '#f43f5e',
+                            points: [{x: 3.5, y: 30}, {x: 4.5, y: 35}, {x: 5.5, y: 55}, {x: 6.5, y: 80}, {x: 7.5, y: 105}, {x: 8.5, y: 115}]
+                        }
+                    ],
+                    annotations: [{ x: 7.4, y: 50, label: 'Patient (K+ 7.4)' }]
+                },
+                questions: [
+                    { q: 'Identify two classic electrocardiographic abnormalities visible in this patient.', marks: 2 },
+                    { q: 'What is the immediate FIRST-LINE pharmacological intervention to administer intravenously?', marks: 3 },
+                    { q: 'Explain the electrophysiological mechanism of this first-line drug (does it lower serum potassium?).', marks: 3 },
+                    { q: 'Name two medications that rapidly shift extracellular potassium into the intracellular compartment.', marks: 2 }
+                ],
+                answers: [
+                    { point: 'Tall peaked ("tented") T waves and widened QRS complex (along with PR prolongation / P-wave flattening).', marks: 2 },
+                    { point: 'Intravenous Calcium Gluconate (10% solution, 10 mL IV over 2–3 minutes).', marks: 3 },
+                    { point: 'Stabilizes the cardiac myocyte membrane by raising the threshold potential (restoring the gradient between resting membrane potential and threshold potential). It does NOT lower serum K+ levels.', marks: 3 },
+                    { point: '1) Regular Insulin (10 units IV) + 50% Dextrose (D50W); 2) Nebulized Beta-2 agonist (Albuterol / Salbutamol).', marks: 2 }
+                ],
+                pearl: 'Always give IV Calcium Gluconate FIRST whenever hyperkalemia is accompanied by ECG changes (widened QRS, peaked T waves) to prevent progression to sine-wave pattern and ventricular fibrillation.'
+            },
+            {
+                id: 'st-3',
+                subject: 'Microbiology',
+                type: 'Visual / Specimen / Slide Spotter',
+                usmle: 'Step 1 (Mechanisms & Basic Science)',
+                timer: 300,
+                title: 'Pulmonary Tuberculosis & Ziehl-Neelsen Acid-Fast Staining',
+                vignette: 'A 34-year-old healthcare worker presents with a 5-week history of productive cough, occasional hemoptysis, drenching night sweats, and an 8-kg unintentional weight loss. Sputum microscopy is performed using carbol fuchsin with heat, acid-alcohol decolorizer, and methylene blue counterstain.',
+                visualDesc: 'Light Microscopy (1000x oil immersion): Slender, slightly curved, beaded bright red/pink bacilli against a pale blue background of inflammatory cells.',
+                imageUrl: '',
+                svgType: 'afb',
+                questions: [
+                    { q: 'Identify the staining technique and the causative organism.', marks: 2 },
+                    { q: 'Which specific cell wall lipid component is responsible for the acid-fastness of this bacterium?', marks: 2 },
+                    { q: 'Name the selective solid culture medium classically used to isolate this organism and its incubation time.', marks: 3 },
+                    { q: 'List the four first-line anti-tubercular drugs (RIPE) and identify which one causes red-orange body fluid discoloration.', marks: 3 }
+                ],
+                answers: [
+                    { point: 'Ziehl-Neelsen (Acid-Fast) stain demonstrating Mycobacterium tuberculosis.', marks: 2 },
+                    { point: 'Mycolic acids (long-chain fatty acids in the mycobacterial cell wall).', marks: 2 },
+                    { point: 'Löwenstein-Jensen (LJ) medium; requires 2 to 6 weeks due to slow generation time (~18–24 hours).', marks: 3 },
+                    { point: 'Rifampin, Isoniazid, Pyrazinamide, Ethambutol. Rifampin (inhibits bacterial DNA-dependent RNA polymerase) causes harmless red-orange discoloration of urine, tears, and sweat.', marks: 3 }
+                ],
+                pearl: 'Cord factor (trehalose dimycolate) is a key virulence factor of M. tuberculosis that inhibits macrophage maturation, induces TNF-α release, and promotes serpentine cord growth.'
+            }
+        ];
+
+        let stationBank = JSON.parse(localStorage.getItem('medospe_stations')) || [...defaultStations];
+        let currentCircuit = [...defaultStations];
+        let activeCircuitIndex = 0;
+        let currentStation = currentCircuit[0];
+        let simTimerInterval = null;
+        let simTimeRemaining = 300;
+        let simTimerPaused = false;
+        let uploadedLectureText = '';
+        let uploadedLectureFileName = '';
+
+        // Configure PDF.js worker if loaded
+        if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        // =========================================================================
+        // 2. LECTURE NOTES PARSER (.PDF, .PPTX, .DOCX, .TXT) & UI HELPERS
+        // =========================================================================
+        async function handleLectureFileUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const statusBox = document.getElementById('lecture-file-status');
+            const nameEl = document.getElementById('lecture-file-name');
+            statusBox.classList.remove('hidden');
+            nameEl.textContent = `Parsing ${file.name}...`;
+
+            try {
+                const ext = file.name.split('.').pop().toLowerCase();
+                let extractedText = '';
+
+                if (ext === 'txt') {
+                    extractedText = await file.text();
+                } else if (ext === 'pdf') {
+                    if (!window.pdfjsLib) throw new Error('PDF parser not loaded');
+                    const arrayBuffer = await file.arrayBuffer();
+                    const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                    const maxPages = Math.min(pdf.numPages, 40);
+                    for (let p = 1; p <= maxPages; p++) {
+                        const page = await pdf.getPage(p);
+                        const content = await page.getTextContent();
+                        const pageStr = content.items.map(item => item.str).join(' ');
+                        extractedText += `\n--- Slide/Page ${p} ---\n${pageStr}`;
+                    }
+                } else if (ext === 'docx') {
+                    if (!window.JSZip) throw new Error('ZIP parser not loaded');
+                    const arrayBuffer = await file.arrayBuffer();
+                    const zip = await window.JSZip.loadAsync(arrayBuffer);
+                    const docXml = await zip.file('word/document.xml')?.async('string');
+                    if (!docXml) throw new Error('Invalid DOCX structure');
+                    const parser = new DOMParser();
+                    const xmlDoc = parser.parseFromString(docXml, 'application/xml');
+                    const textNodes = xmlDoc.getElementsByTagName('w:t');
+                    extractedText = Array.from(textNodes).map(n => n.textContent).join(' ');
+                } else if (ext === 'pptx') {
+                    if (!window.JSZip) throw new Error('ZIP parser not loaded');
+                    const arrayBuffer = await file.arrayBuffer();
+                    const zip = await window.JSZip.loadAsync(arrayBuffer);
+                    const slideFiles = Object.keys(zip.files)
+                        .filter(name => /^ppt\/slides\/slide\d+\.xml$/.test(name))
+                        .sort((a, b) => {
+                            const numA = parseInt(a.match(/slide(\d+)\.xml/)[1], 10);
+                            const numB = parseInt(b.match(/slide(\d+)\.xml/)[1], 10);
+                            return numA - numB;
+                        });
+                    const parser = new DOMParser();
+                    for (let i = 0; i < slideFiles.length; i++) {
+                        const slideXml = await zip.file(slideFiles[i]).async('string');
+                        const xmlDoc = parser.parseFromString(slideXml, 'application/xml');
+                        const textNodes = xmlDoc.getElementsByTagName('a:t');
+                        const slideText = Array.from(textNodes).map(n => n.textContent).join(' ');
+                        extractedText += `\n--- Slide ${i + 1} ---\n${slideText}`;
+                    }
+                } else {
+                    throw new Error('Unsupported file format');
+                }
+
+                const cleaned = extractedText.replace(/\s+/g, ' ').trim();
+                if (!cleaned || cleaned.length < 20) {
+                    throw new Error('Could not extract readable text (file may be scanned images).');
+                }
+
+                // Cap to 28,000 characters to stay well within prompt limits while preserving thorough coverage
+                uploadedLectureText = cleaned.slice(0, 28000);
+                uploadedLectureFileName = file.name;
+                nameEl.textContent = `${file.name} (${Math.round(uploadedLectureText.length / 100) / 10}k chars)`;
+
+                // Auto-fill topic with file title if user wants
+                const baseTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+                const topicInput = document.getElementById('input-topic');
+                if (topicInput && (!topicInput.value.trim() || topicInput.value === 'Ischemic Heart Disease & Cardiac Pressure-Volume Loops')) {
+                    topicInput.value = baseTitle;
+                }
+
+                showToast(`Loaded "${file.name}"! OSPE stations will be generated from your lecture notes.`, 'success');
+            } catch (err) {
+                clearLectureFile();
+                showToast(err.message || 'Failed to read lecture file.', 'error');
+            }
+        }
+
+        function clearLectureFile() {
+            uploadedLectureText = '';
+            uploadedLectureFileName = '';
+            const input = document.getElementById('input-lecture-file');
+            if (input) input.value = '';
+            const statusBox = document.getElementById('lecture-file-status');
+            if (statusBox) statusBox.classList.add('hidden');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-700',
+                error: 'bg-red-600 text-white border-red-700',
+                info: 'bg-slate-800 text-white border-slate-900'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+            toast.className = `${colors[type] || colors.info} border px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center space-x-2.5 max-w-sm transition-all duration-300`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-x-4');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        async function fetchWithBackoff(url, options, maxRetries = 4) {
+            let delay = 1000;
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+                    return await response.json();
+                } catch (err) {
+                    if (attempt === maxRetries) throw err;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // =========================================================================
+        // 3. AI 5-STATION OSPE CIRCUIT GENERATOR
+        // =========================================================================
+        async function handleGenerateOSPE(e) {
+            e.preventDefault();
+            const subject = document.getElementById('input-subject').value;
+            const type = document.getElementById('input-type').value;
+            const topic = document.getElementById('input-topic').value.trim() || uploadedLectureFileName || 'Uploaded Lecture Notes';
+            const usmle = document.getElementById('input-usmle').value;
+            const timer = parseInt(document.getElementById('input-timer').value, 10);
+            const visualMode = document.getElementById('input-visual-mode').value;
+            const imageSubjectLens = document.getElementById('input-image-subject')?.value || 'AUTO';
+
+            const btn = document.getElementById('btn-generate');
+            const loadingDiv = document.getElementById('generator-loading');
+            const previewDiv = document.getElementById('generated-preview-container');
+            const statusText = document.getElementById('loading-status-text');
+
+            btn.disabled = true;
+            btn.classList.add('opacity-60', 'cursor-not-allowed');
+            previewDiv.classList.add('hidden');
+            loadingDiv.classList.remove('hidden');
+            statusText.textContent = uploadedLectureText
+                ? `Analyzing "${uploadedLectureFileName}" & Generating 5-Station OSPE Circuit...`
+                : `Generating 5-Station ${subject} USMLE OSPE Circuit on "${topic}"...`;
+
+            const apiKey = "";
+            const textApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const systemPrompt = `You are a Senior Medical Educator and USMLE Item Writer designing a complete 5-Station Objective Structured Practical Examination (OSPE) circuit for MBBS students.
+For every request, generate EXACTLY 5 distinct, non-overlapping OSPE stations covering complementary clinical, diagnostic, pathological, pharmacological, and mechanistic aspects of the requested topic or uploaded lecture material.
+Ensure total marks across the 4 questions in EACH station equal exactly 10 marks.
+When a station involves physiology, pharmacology, biochemistry, biostatistics, ECG/tracings, spirometry, pressure-volume loops, dose-response curves, enzyme kinetics, or lab trends, set visualType to "GRAPH" and populate accurate numeric XY coordinates in graphData so a crisp medical plot can be rendered. For gross specimens, histopathology, microbiology slides, or radiographs, set visualType to "IMAGE" (unless visualMode forces GRAPH).`;
+
+            const lectureSourceSection = uploadedLectureText
+                ? `\n\n--- UPLOADED LECTURE NOTES SOURCE MATERIAL (${uploadedLectureFileName}) ---\nBase ALL 5 OSPE stations directly on the concepts, mechanisms, clinical correlations, graphs, and facts contained in these uploaded lecture notes, framed in authentic USMLE Step 1/2 CK clinical vignette style:\n${uploadedLectureText}\n--- END OF LECTURE NOTES ---`
+                : '';
+
+            const userPrompt = `Create a 5-Station MBBS OSPE Circuit with the following specifications:
+- Subject: ${subject}
+- Primary Station Format: ${type}
+- Core Topic / Theme: ${topic}
+- USMLE Alignment: ${usmle}
+- Station Duration: ${timer / 60} minutes per station
+- Requested Visual Mode: ${visualMode} (If GRAPH, provide realistic numeric XY points in graphData for each station. If IMAGE, provide a detailed imagePrompt.)${lectureSourceSection}
+
+Generate an array of 5 distinct stations (Station 1 through Station 5), each with a realistic clinical vignette, exact description of the visual stimulus, 4 structured sub-questions totaling 10 marks, a detailed examiner answer key with mark breakdown, a high-yield USMLE pearl, and either accurate graphData coordinates or an imagePrompt.`;
+
+            const stationSchema = {
+                type: "OBJECT",
+                properties: {
+                    title: { type: "STRING" },
+                    vignette: { type: "STRING" },
+                    visualDesc: { type: "STRING" },
+                    visualType: { type: "STRING", enum: ["GRAPH", "IMAGE"] },
+                    imagePrompt: { type: "STRING" },
+                    graphData: {
+                        type: "OBJECT",
+                        properties: {
+                            chartTitle: { type: "STRING" },
+                            xLabel: { type: "STRING" },
+                            yLabel: { type: "STRING" },
+                            xMin: { type: "NUMBER" },
+                            xMax: { type: "NUMBER" },
+                            yMin: { type: "NUMBER" },
+                            yMax: { type: "NUMBER" },
+                            series: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        name: { type: "STRING" },
+                                        color: { type: "STRING" },
+                                        points: {
+                                            type: "ARRAY",
+                                            items: {
+                                                type: "OBJECT",
+                                                properties: {
+                                                    x: { type: "NUMBER" },
+                                                    y: { type: "NUMBER" }
+                                                },
+                                                required: ["x", "y"]
+                                            }
+                                        }
+                                    },
+                                    required: ["name", "points"]
+                                }
+                            },
+                            annotations: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        x: { type: "NUMBER" },
+                                        y: { type: "NUMBER" },
+                                        label: { type: "STRING" }
+                                    },
+                                    required: ["x", "y", "label"]
+                                }
+                            }
+                        },
+                        required: ["chartTitle", "xLabel", "yLabel", "series"]
+                    },
+                    questions: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                q: { type: "STRING" },
+                                marks: { type: "INTEGER" }
+                            },
+                            required: ["q", "marks"]
+                        }
+                    },
+                    answers: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                point: { type: "STRING" },
+                                marks: { type: "INTEGER" }
+                            },
+                            required: ["point", "marks"]
+                        }
+                    },
+                    pearl: { type: "STRING" }
+                },
+                required: ["title", "vignette", "visualDesc", "visualType", "questions", "answers", "pearl"]
+            };
+
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            stations: {
+                                type: "ARRAY",
+                                items: stationSchema
+                            }
+                        },
+                        required: ["stations"]
+                    }
+                }
+            };
+
+            try {
+                const data = await fetchWithBackoff(textApiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!rawText) throw new Error("Empty response from AI");
+
+                const parsedRoot = JSON.parse(rawText);
+                const rawStations = (parsedRoot.stations || []).slice(0, 5);
+                if (rawStations.length === 0) throw new Error("No stations returned");
+
+                const builtStations = [];
+                for (let idx = 0; idx < rawStations.length; idx++) {
+                    const parsed = rawStations[idx];
+                    let generatedImageUrl = '';
+                    const useGraph = (visualMode === 'GRAPH') || (visualMode === 'AUTO' && parsed.visualType === 'GRAPH' && parsed.graphData?.series?.length > 0);
+
+                    if (!useGraph && parsed.imagePrompt) {
+                        statusText.textContent = `Rendering visual aid for Station ${idx + 1} of ${rawStations.length}...`;
+                        generatedImageUrl = await generateMedicalVisualImage(parsed.imagePrompt, parsed.title, subject, imageSubjectLens);
+                    }
+
+                    builtStations.push({
+                        id: `st-${Date.now()}-${idx + 1}`,
+                        subject,
+                        type,
+                        usmle,
+                        timer,
+                        imageSubjectLens,
+                        title: parsed.title,
+                        vignette: parsed.vignette,
+                        visualDesc: parsed.visualDesc,
+                        imagePrompt: parsed.imagePrompt || `${parsed.title} (${subject})`,
+                        imageUrl: useGraph ? '' : generatedImageUrl,
+                        graphData: useGraph ? parsed.graphData : null,
+                        svgType: 'generic',
+                        questions: parsed.questions,
+                        answers: parsed.answers,
+                        pearl: parsed.pearl
+                    });
+                }
+
+                currentCircuit = builtStations;
+                activeCircuitIndex = 0;
+                currentStation = currentCircuit[0];
+                renderCircuitTabs();
+                renderStationPreview(currentStation);
+                showToast(`Generated ${builtStations.length} USMLE OSPE stations! Ready to preview or download as .DOCX.`, "success");
+
+            } catch (error) {
+                showToast("Could not connect to AI service. Please try again.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-60', 'cursor-not-allowed');
+                loadingDiv.classList.add('hidden');
+                previewDiv.classList.remove('hidden');
+            }
+        }
+
+        function renderCircuitTabs() {
+            const tabsContainer = document.getElementById('circuit-tabs');
+            const summaryLabel = document.getElementById('circuit-summary-label');
+            if (!tabsContainer) return;
+
+            summaryLabel.textContent = `${currentCircuit.length}-Station OSPE Circuit (${currentCircuit.length * 10} Marks Total)`;
+            tabsContainer.innerHTML = currentCircuit.map((st, idx) => {
+                const isActive = idx === activeCircuitIndex;
+                return `<button type="button" onclick="selectCircuitStation(${idx})"
+                    class="px-3 py-1 rounded-lg text-xs font-bold transition whitespace-nowrap ${isActive ? 'bg-sky-500 text-white shadow' : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'}">
+                    Station ${idx + 1}
+                </button>`;
+            }).join('');
+        }
+
+        function selectCircuitStation(index) {
+            if (index < 0 || index >= currentCircuit.length) return;
+            activeCircuitIndex = index;
+            currentStation = currentCircuit[index];
+            renderCircuitTabs();
+            renderStationPreview(currentStation);
+        }
+
+        function switchTab(tabName) {
+            const tabs = ['generator', 'simulator', 'bank'];
+            tabs.forEach(t => {
+                const viewEl = document.getElementById(`view-${t}`);
+                const btnEl = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    viewEl.classList.remove('hidden');
+                    btnEl.classList.add('bg-lime-400', 'text-slate-950', 'shadow');
+                    btnEl.classList.remove('text-slate-300', 'hover:text-white');
+                } else {
+                    viewEl.classList.add('hidden');
+                    btnEl.classList.remove('bg-lime-400', 'text-slate-950', 'shadow');
+                    btnEl.classList.add('text-slate-300', 'hover:text-white');
+                }
+            });
+
+            if (tabName === 'simulator') {
+                loadStationIntoSimulator(currentStation);
+            } else {
+                clearInterval(simTimerInterval);
+            }
+
+            if (tabName === 'bank') {
+                renderStationBank();
+            }
+        }
+
+        async function generateMedicalVisualImage(imagePrompt, stationTitle, subject, imageSubjectLens = 'AUTO') {
+            const apiKey = "";
+            const effectiveLens = (imageSubjectLens && imageSubjectLens !== 'AUTO') ? imageSubjectLens : subject;
+            const lensGuidanceMap = {
+                'Microbiology (Bacterial / Viral / Fungal)': 'Focus specifically on microbiological etiology—such as bacterial morphology/Gram or acid-fast stain, viral cytopathic/ultrastructural or serological/diagnostic visual features, or fungal hyphae/yeast forms related to the clinical case.',
+                'Histopathology & Gross Pathology': 'Focus specifically on gross organ pathology or H&E histopathology tissue changes, cellular injury, necrosis, inflammation, or remodeling.',
+                'Biochemistry & Metabolic Pathways': 'Focus specifically on biochemical/metabolic pathway intermediates, enzymatic/molecular mechanisms, or metabolic lab/pathway diagrams.',
+                'Anatomy & Medical Imaging (X-Ray/CT/MRI)': 'Focus specifically on anatomical structures, cross-sectional anatomy, or diagnostic medical imaging (radiograph, CT, or MRI appearance).',
+                'Pharmacology & Cellular Mechanism': 'Focus specifically on receptor/drug target interaction, cellular signaling cascade, or pharmacodynamic mechanism.',
+                'Clinical Bedside & ECG / Vital Signs': 'Focus specifically on clinical bedside signs, physical exam findings, or diagnostic monitoring/ECG patterns.'
+            };
+            const lensNote = lensGuidanceMap[effectiveLens] || `Align visually with ${effectiveLens}.`;
+
+            const detailedPrompt = `Realistic, high-detail medical photography or clinical diagnostic visual on a clean white background, suitable for a USMLE / MBBS practical OSPE station. Primary Subject: ${subject}. Visual Subject Lens: ${effectiveLens}. ${lensNote} Topic: ${stationTitle}. Visual details: ${imagePrompt}. Crisp clinical clarity, realistic lighting, no watermarks or clutter.`;
+
+            const modelsToTry = [
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent',
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-image:generateContent'
+            ];
+
+            for (const baseUrl of modelsToTry) {
+                try {
+                    const imgData = await fetchWithBackoff(`${baseUrl}?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{
+                                parts: [{ text: detailedPrompt }]
+                            }],
+                            generationConfig: {
+                                responseModalities: ['TEXT', 'IMAGE'],
+                                imageConfig: { aspectRatio: '4:3' }
+                            }
+                        })
+                    }, 2);
+
+                    const inlinePart = imgData?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+                    if (inlinePart?.inlineData?.data) {
+                        const mime = inlinePart.inlineData.mimeType || 'image/png';
+                        return `data:${mime};base64,${inlinePart.inlineData.data}`;
+                    }
+                } catch (err) {
+                    // Try next model fallback
+                }
+            }
+            return '';
+        }
+
+        async function regenerateStationImage() {
+            if (!currentStation) return;
+            const btn = document.getElementById('btn-regen-image');
+            const selectorEl = document.getElementById('station-image-subject-select');
+            const chosenLens = selectorEl?.value || currentStation.imageSubjectLens || 'AUTO';
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Generating...`;
+
+            try {
+                const promptText = currentStation.imagePrompt || `${currentStation.title} — ${currentStation.visualDesc}`;
+                const newImgUrl = await generateMedicalVisualImage(promptText, currentStation.title, currentStation.subject, chosenLens);
+                if (!newImgUrl) {
+                    showToast("Could not generate a new image right now. Please try again.", "error");
+                    return;
+                }
+
+                // Switch current station to image mode so the newly generated real image is displayed
+                currentStation.imageUrl = newImgUrl;
+                currentStation.imageSubjectLens = chosenLens;
+                currentStation.graphData = null;
+
+                // Keep circuit & saved bank in sync if present
+                if (currentCircuit[activeCircuitIndex]) {
+                    currentCircuit[activeCircuitIndex].imageUrl = newImgUrl;
+                    currentCircuit[activeCircuitIndex].imageSubjectLens = chosenLens;
+                    currentCircuit[activeCircuitIndex].graphData = null;
+                }
+                const bankIdx = stationBank.findIndex(s => s.id === currentStation.id);
+                if (bankIdx !== -1) {
+                    stationBank[bankIdx].imageUrl = newImgUrl;
+                    stationBank[bankIdx].imageSubjectLens = chosenLens;
+                    stationBank[bankIdx].graphData = null;
+                    localStorage.setItem('medospe_stations', JSON.stringify(stationBank));
+                }
+
+                renderStationPreview(currentStation);
+                showToast(`Generated ${chosenLens === 'AUTO' ? currentStation.subject : chosenLens} visual for this station!`, "success");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
+        // =========================================================================
+        // 6. DOCX EXPORT & STATION REPOSITORY / BANK MANAGEMENT
+        // =========================================================================
+        async function svgElementToPngBytes(svgElement) {
+            return new Promise((resolve) => {
+                try {
+                    const serializer = new XMLSerializer();
+                    let svgString = serializer.serializeToString(svgElement);
+                    if (!svgString.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+                        svgString = svgString.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+                    }
+                    const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+                    const url = URL.createObjectURL(svgBlob);
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = 760;
+                        canvas.height = 440;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        URL.revokeObjectURL(url);
+                        canvas.toBlob(async (blob) => {
+                            if (!blob) return resolve(null);
+                            const buf = await blob.arrayBuffer();
+                            resolve(new Uint8Array(buf));
+                        }, 'image/png');
+                    };
+                    img.onerror = () => {
+                        URL.revokeObjectURL(url);
+                        resolve(null);
+                    };
+                    img.src = url;
+                } catch (e) {
+                    resolve(null);
+                }
+            });
+        }
+
+        async function getStationImageBytes(station) {
+            // 1. If base64 PNG image exists
+            if (station.imageUrl && station.imageUrl.startsWith('data:image/')) {
+                const base64 = station.imageUrl.split(',')[1];
+                const binary = atob(base64);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                return bytes;
+            }
+
+            // 2. Render offscreen D3 graph or fallback SVG and rasterize to PNG
+            const offscreen = document.createElement('div');
+            offscreen.style.position = 'fixed';
+            offscreen.style.left = '-9999px';
+            offscreen.style.width = '380px';
+            offscreen.style.height = '220px';
+            document.body.appendChild(offscreen);
+
+            if (station.graphData && station.graphData.series && station.graphData.series.length > 0) {
+                renderMedicalGraph(offscreen, station.graphData);
+            } else {
+                offscreen.innerHTML = getFallbackSVG(station.svgType, station.subject);
+            }
+
+            const svgEl = offscreen.querySelector('svg');
+            const pngBytes = svgEl ? await svgElementToPngBytes(svgEl) : null;
+            document.body.removeChild(offscreen);
+            return pngBytes;
+        }
+
+        async function downloadCircuitDocx() {
+            if (!window.docx) {
+                showToast("DOCX library is still loading. Please try again in a moment.", "error");
+                return;
+            }
+            const btn = document.getElementById('btn-download-docx');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Building .DOCX...`;
+
+            try {
+                const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, ImageRun, PageBreak, BorderStyle } = window.docx;
+                const docChildren = [];
+
+                // Cover / Circuit Header
+                docChildren.push(
+                    new Paragraph({
+                        text: `MBBS USMLE-Style OSPE Examination Circuit (${currentCircuit.length} Stations)`,
+                        heading: HeadingLevel.TITLE,
+                        alignment: AlignmentType.CENTER,
+                        spacing: { after: 120 }
+                    }),
+                    new Paragraph({
+                        alignment: AlignmentType.CENTER,
+                        spacing: { after: 300 },
+                        children: [
+                            new TextRun({
+                                text: `Subject: ${currentCircuit[0]?.subject || 'Medical Sciences'}  |  Alignment: ${currentCircuit[0]?.usmle || 'USMLE Step 1 & 2 CK'}  |  Total Marks: ${currentCircuit.length * 10}`,
+                                bold: true,
+                                color: "0369A1",
+                                size: 22
+                            })
+                        ]
+                    })
+                );
+
+                for (let i = 0; i < currentCircuit.length; i++) {
+                    const st = currentCircuit[i];
+                    if (i > 0) {
+                        docChildren.push(new Paragraph({ children: [new PageBreak()] }));
+                    }
+
+                    const mins = Math.floor(st.timer / 60).toString().padStart(2, '0');
+                    const secs = (st.timer % 60).toString().padStart(2, '0');
+
+                    // Station Header
+                    docChildren.push(
+                        new Paragraph({
+                            spacing: { before: 100, after: 80 },
+                            border: { bottom: { color: "0284C7", space: 4, style: BorderStyle.SINGLE, size: 12 } },
+                            children: [
+                                new TextRun({ text: `STATION ${i + 1}: ${st.title}`, bold: true, size: 28, color: "0F172A" })
+                            ]
+                        }),
+                        new Paragraph({
+                            spacing: { after: 180 },
+                            children: [
+                                new TextRun({ text: `Subject: ${st.subject}   •   Format: ${st.type}   •   Time Allotted: ${mins}:${secs} min   •   Max Marks: 10`, italics: true, color: "475569", size: 20 })
+                            ]
+                        }),
+                        // Clinical Vignette
+                        new Paragraph({
+                            spacing: { before: 80, after: 60 },
+                            children: [new TextRun({ text: "CANDIDATE INSTRUCTIONS & USMLE CLINICAL VIGNETTE", bold: true, color: "0369A1", size: 22 })]
+                        }),
+                        new Paragraph({
+                            text: st.vignette,
+                            spacing: { after: 180 }
+                        })
+                    );
+
+                    // Embedded Graph / Image
+                    const imgBytes = await getStationImageBytes(st);
+                    if (imgBytes) {
+                        docChildren.push(
+                            new Paragraph({
+                                alignment: AlignmentType.CENTER,
+                                spacing: { before: 60, after: 80 },
+                                children: [
+                                    new ImageRun({
+                                        data: imgBytes,
+                                        transformation: { width: 440, height: 255 }
+                                    })
+                                ]
+                            })
+                        );
+                    }
+
+                    // Visual / Lab Findings Description
+                    const cleanVisualDesc = st.visualDesc.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+                    docChildren.push(
+                        new Paragraph({
+                            spacing: { before: 60, after: 180 },
+                            children: [
+                                new TextRun({ text: "Station Stimulus / Findings: ", bold: true, color: "1E293B" }),
+                                new TextRun({ text: cleanVisualDesc })
+                            ]
+                        }),
+                        // Candidate Tasks
+                        new Paragraph({
+                            spacing: { before: 80, after: 80 },
+                            children: [new TextRun({ text: "CANDIDATE TASKS & QUESTIONS (10 MARKS)", bold: true, color: "0369A1", size: 22 })]
+                        })
+                    );
+
+                    st.questions.forEach((qItem, qIdx) => {
+                        docChildren.push(
+                            new Paragraph({
+                                spacing: { after: 90 },
+                                children: [
+                                    new TextRun({ text: `Q${qIdx + 1}. `, bold: true }),
+                                    new TextRun({ text: `${qItem.q} ` }),
+                                    new TextRun({ text: `[${qItem.marks} Marks]`, bold: true, color: "475569" })
+                                ]
+                            })
+                        );
+                    });
+
+                    // Examiner Answer Key & Rubric
+                    docChildren.push(
+                        new Paragraph({
+                            spacing: { before: 180, after: 80 },
+                            border: { top: { color: "CBD5E1", space: 4, style: BorderStyle.DASHED, size: 6 } },
+                            children: [new TextRun({ text: "EXAMINER ANSWER KEY & MARKING CHECKLIST", bold: true, color: "047857", size: 22 })]
+                        })
+                    );
+
+                    st.answers.forEach((ans, aIdx) => {
+                        docChildren.push(
+                            new Paragraph({
+                                spacing: { after: 70 },
+                                children: [
+                                    new TextRun({ text: `Key ${aIdx + 1} (+${ans.marks} pts): `, bold: true, color: "065F46" }),
+                                    new TextRun({ text: ans.point })
+                                ]
+                            })
+                        );
+                    });
+
+                    // USMLE Pearl
+                    docChildren.push(
+                        new Paragraph({
+                            spacing: { before: 120, after: 120 },
+                            children: [
+                                new TextRun({ text: "USMLE Step 1 / Step 2 CK High-Yield Pearl: ", bold: true, color: "4338CA" }),
+                                new TextRun({ text: st.pearl, italics: true })
+                            ]
+                        })
+                    );
+                }
+
+                const doc = new Document({
+                    sections: [{
+                        properties: {},
+                        children: docChildren
+                    }]
+                });
+
+                const blob = await Packer.toBlob(doc);
+                const downloadUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const safeSubject = (currentCircuit[0]?.subject || 'MBBS').replace(/[^a-z0-9]/gi, '_');
+                a.href = downloadUrl;
+                a.download = `BME_OSPE_USMLE_${safeSubject}_${currentCircuit.length}_Stations.docx`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(downloadUrl);
+
+                showToast(`Downloaded ${currentCircuit.length}-Station OSPE file (.docx)!`, "success");
+            } catch (err) {
+                showToast("Failed to generate .docx file. Please try again.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
+        function saveCurrentCircuit() {
+            let addedCount = 0;
+            currentCircuit.forEach(st => {
+                if (!stationBank.some(existing => existing.id === st.id)) {
+                    stationBank.unshift(st);
+                    addedCount++;
+                }
+            });
+            if (addedCount === 0) {
+                showToast("All stations in this circuit are already in your Station Bank.", "info");
+                return;
+            }
+            localStorage.setItem('medospe_stations', JSON.stringify(stationBank));
+            updateBankBadge();
+            renderStationBank();
+            showToast(`Saved ${addedCount} OSPE station(s) to your Station Bank!`, "success");
+        }
+
+        // =========================================================================
+        // 4. D3.JS MEDICAL GRAPH RENDERER & STATION PREVIEW
+        // =========================================================================
+        function renderMedicalGraph(containerEl, graphData) {
+            containerEl.innerHTML = '';
+            if (!graphData || !graphData.series || graphData.series.length === 0) return;
+
+            const width = 380;
+            const height = 220;
+            const margin = { top: 28, right: 20, bottom: 42, left: 48 };
+            const innerW = width - margin.left - margin.right;
+            const innerH = height - margin.top - margin.bottom;
+
+            const svg = d3.select(containerEl)
+                .append('svg')
+                .attr('viewBox', `0 0 ${width} ${height}`)
+                .attr('class', 'w-full h-full select-none');
+
+            // Background card
+            svg.append('rect')
+                .attr('width', width)
+                .attr('height', height)
+                .attr('rx', 10)
+                .attr('fill', '#ffffff');
+
+            // Title
+            svg.append('text')
+                .attr('x', width / 2)
+                .attr('y', 16)
+                .attr('text-anchor', 'middle')
+                .attr('fill', '#0f172a')
+                .attr('font-size', '10px')
+                .attr('font-weight', 'bold')
+                .text(graphData.chartTitle || 'Physiological / Clinical Curve');
+
+            const g = svg.append('g')
+                .attr('transform', `translate(${margin.left},${margin.top})`);
+
+            // Flatten points to determine domain
+            const allPoints = graphData.series.flatMap(s => s.points || []);
+            const xExtent = d3.extent(allPoints, d => d.x);
+            const yExtent = d3.extent(allPoints, d => d.y);
+
+            const xMin = graphData.xMin !== undefined ? graphData.xMin : (xExtent[0] ?? 0);
+            const xMax = graphData.xMax !== undefined ? graphData.xMax : (xExtent[1] ?? 10);
+            const yMin = graphData.yMin !== undefined ? graphData.yMin : Math.min(0, yExtent[0] ?? 0);
+            const yMax = graphData.yMax !== undefined ? graphData.yMax : ((yExtent[1] ?? 100) * 1.1);
+
+            const xScale = d3.scaleLinear().domain([xMin, xMax]).range([0, innerW]);
+            const yScale = d3.scaleLinear().domain([yMin, yMax]).range([innerH, 0]);
+
+            // Subtle Grid Lines
+            g.append('g')
+                .attr('stroke', '#e2e8f0')
+                .attr('stroke-width', 1)
+                .call(d3.axisLeft(yScale).ticks(5).tickSize(-innerW).tickFormat(''));
+
+            g.append('g')
+                .attr('stroke', '#e2e8f0')
+                .attr('stroke-width', 1)
+                .attr('transform', `translate(0,${innerH})`)
+                .call(d3.axisBottom(xScale).ticks(5).tickSize(-innerH).tickFormat(''));
+
+            // Axes
+            const xAxis = g.append('g')
+                .attr('transform', `translate(0,${innerH})`)
+                .call(d3.axisBottom(xScale).ticks(5));
+            xAxis.selectAll('text').attr('fill', '#334155').attr('font-size', '9px');
+            xAxis.selectAll('path, line').attr('stroke', '#64748b');
+
+            const yAxis = g.append('g')
+                .call(d3.axisLeft(yScale).ticks(5));
+            yAxis.selectAll('text').attr('fill', '#334155').attr('font-size', '9px');
+            yAxis.selectAll('path, line').attr('stroke', '#64748b');
+
+            // Axis Labels
+            svg.append('text')
+                .attr('x', margin.left + innerW / 2)
+                .attr('y', height - 6)
+                .attr('text-anchor', 'middle')
+                .attr('fill', '#1e293b')
+                .attr('font-size', '9.5px')
+                .attr('font-weight', '600')
+                .text(graphData.xLabel || 'X Axis');
+
+            svg.append('text')
+                .attr('transform', 'rotate(-90)')
+                .attr('x', -(margin.top + innerH / 2))
+                .attr('y', 13)
+                .attr('text-anchor', 'middle')
+                .attr('fill', '#1e293b')
+                .attr('font-size', '9.5px')
+                .attr('font-weight', '600')
+                .text(graphData.yLabel || 'Y Axis');
+
+            // High-contrast clinical palette for white background
+            const defaultColors = ['#0284c7', '#e11d48', '#059669', '#d97706'];
+            const lineGenerator = d3.line()
+                .x(d => xScale(d.x))
+                .y(d => yScale(d.y))
+                .curve(d3.curveMonotoneX);
+
+            graphData.series.forEach((serie, idx) => {
+                const color = serie.color || defaultColors[idx % defaultColors.length];
+                if (!serie.points || serie.points.length === 0) return;
+
+                g.append('path')
+                    .datum(serie.points)
+                    .attr('fill', 'none')
+                    .attr('stroke', color)
+                    .attr('stroke-width', 2.5)
+                    .attr('d', lineGenerator);
+
+                // Data points
+                g.selectAll(`.dot-${idx}`)
+                    .data(serie.points)
+                    .enter()
+                    .append('circle')
+                    .attr('cx', d => xScale(d.x))
+                    .attr('cy', d => yScale(d.y))
+                    .attr('r', 3)
+                    .attr('fill', color);
+
+                // Legend item
+                svg.append('circle')
+                    .attr('cx', margin.left + 8 + (idx * 130))
+                    .attr('cy', margin.top + 8)
+                    .attr('r', 3.5)
+                    .attr('fill', color);
+
+                svg.append('text')
+                    .attr('x', margin.left + 15 + (idx * 130))
+                    .attr('y', margin.top + 11)
+                    .attr('fill', '#1e293b')
+                    .attr('font-size', '8.5px')
+                    .attr('font-weight', '600')
+                    .text(serie.name || `Curve ${idx + 1}`);
+            });
+
+            // Annotations (e.g., EC50, Vmax, Operating Point, Inflection Point)
+            if (graphData.annotations && Array.isArray(graphData.annotations)) {
+                graphData.annotations.forEach(ann => {
+                    const cx = xScale(ann.x);
+                    const cy = yScale(ann.y);
+                    g.append('circle')
+                        .attr('cx', cx)
+                        .attr('cy', cy)
+                        .attr('r', 5)
+                        .attr('fill', 'none')
+                        .attr('stroke', '#b45309')
+                        .attr('stroke-width', 2);
+
+                    g.append('text')
+                        .attr('x', Math.min(cx + 6, innerW - 45))
+                        .attr('y', Math.max(cy - 6, 12))
+                        .attr('fill', '#92400e')
+                        .attr('font-size', '8.5px')
+                        .attr('font-weight', 'bold')
+                        .text(ann.label);
+                });
+            }
+        }
+
+        function getFallbackSVG(svgType, subject) {
+            if (svgType === 'mi') {
+                return `<svg viewBox="0 0 320 180" class="w-full h-40 mx-auto">
+                    <rect width="320" height="180" rx="12" fill="#ffffff"/>
+                    <circle cx="160" cy="90" r="65" fill="#b91c1c" stroke="#7f1d1d" stroke-width="3"/>
+                    <circle cx="160" cy="90" r="32" fill="#ffffff"/>
+                    <path d="M 115 45 Q 160 20 205 45 L 185 68 Q 160 55 135 68 Z" fill="#fef08a" stroke="#ca8a04" stroke-width="1.5"/>
+                    <text x="160" y="170" fill="#475569" font-size="11" text-anchor="middle" font-family="monospace">Gross LV Transverse Section: Anterior Infarct</text>
+                </svg>`;
+            }
+            if (svgType === 'ecg') {
+                return `<svg viewBox="0 0 320 180" class="w-full h-40 mx-auto">
+                    <rect width="320" height="180" rx="12" fill="#ffffff"/>
+                    <path d="M 10 110 L 45 110 Q 52 105 60 110 L 85 110 L 92 125 L 102 45 L 114 140 L 124 110 L 145 110 L 160 22 L 175 110 L 210 110 Q 218 105 225 110 L 245 110 L 252 125 L 262 45 L 274 140 L 284 110 L 310 110" 
+                          fill="none" stroke="#0284c7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <text x="160" y="166" fill="#475569" font-size="11" text-anchor="middle" font-family="monospace">Lead V3: Peaked T Waves + Widened QRS Complex</text>
+                </svg>`;
+            }
+            if (svgType === 'afb') {
+                return `<svg viewBox="0 0 320 180" class="w-full h-40 mx-auto">
+                    <rect width="320" height="180" rx="12" fill="#ffffff"/>
+                    <circle cx="90" cy="70" r="22" fill="#bae6fd" opacity="0.7"/>
+                    <circle cx="220" cy="110" r="28" fill="#bae6fd" opacity="0.7"/>
+                    <line x1="120" y1="60" x2="155" y2="72" stroke="#e11d48" stroke-width="3.5" stroke-linecap="round"/>
+                    <line x1="145" y1="85" x2="180" y2="95" stroke="#e11d48" stroke-width="3.5" stroke-linecap="round"/>
+                    <line x1="130" y1="115" x2="165" y2="105" stroke="#e11d48" stroke-width="3.5" stroke-linecap="round"/>
+                    <text x="160" y="166" fill="#1e3a8a" font-size="11" text-anchor="middle" font-family="monospace">Ziehl-Neelsen Stain (1000x): Acid-Fast Red Bacilli</text>
+                </svg>`;
+            }
+            return `<svg viewBox="0 0 320 180" class="w-full h-40 mx-auto">
+                <rect width="320" height="180" rx="12" fill="#ffffff"/>
+                <circle cx="160" cy="82" r="42" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+                <path d="M 140 82 L 155 82 L 160 65 L 168 100 L 174 82 L 185 82" fill="none" stroke="#0284c7" stroke-width="3" stroke-linecap="round"/>
+                <text x="160" y="152" fill="#0f172a" font-size="12" font-weight="bold" text-anchor="middle">${subject} OSPE Stimulus</text>
+                <text x="160" y="168" fill="#475569" font-size="10" text-anchor="middle">Refer to Station Clinical & Lab Findings</text>
+            </svg>`;
+        }
+
+        function renderStationPreview(station) {
+            document.getElementById('preview-badge-subject').textContent = station.subject;
+            document.getElementById('preview-badge-usmle').textContent = station.usmle;
+            document.getElementById('station-meta-type').textContent = `OSPE STATION • ${station.type.toUpperCase()}`;
+            document.getElementById('station-title').textContent = station.title;
+            const lensSelect = document.getElementById('station-image-subject-select');
+            if (lensSelect) {
+                lensSelect.value = station.imageSubjectLens || 'AUTO';
+            }
+            
+            const mins = Math.floor(station.timer / 60).toString().padStart(2, '0');
+            const secs = (station.timer % 60).toString().padStart(2, '0');
+            document.getElementById('station-time-display').textContent = `${mins}:${secs} min`;
+
+            document.getElementById('station-vignette').textContent = station.vignette;
+            document.getElementById('station-visual-desc').innerHTML = station.visualDesc;
+
+            const imgEl = document.getElementById('station-image');
+            const d3El = document.getElementById('station-d3-graph');
+            const svgEl = document.getElementById('station-svg-fallback');
+
+            imgEl.classList.add('hidden');
+            d3El.classList.add('hidden');
+            svgEl.classList.add('hidden');
+
+            if (station.graphData && station.graphData.series && station.graphData.series.length > 0) {
+                d3El.classList.remove('hidden');
+                renderMedicalGraph(d3El, station.graphData);
+            } else if (station.imageUrl) {
+                imgEl.src = station.imageUrl;
+                imgEl.classList.remove('hidden');
+            } else {
+                svgEl.classList.remove('hidden');
+                svgEl.innerHTML = getFallbackSVG(station.svgType, station.subject);
+            }
+
+            // Render Questions
+            const qContainer = document.getElementById('station-questions-list');
+            qContainer.innerHTML = station.questions.map((item, idx) => `
+                <div class="flex items-start justify-between bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div class="flex items-start space-x-3">
+                        <span class="bg-sky-600 text-white font-bold text-xs w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+                        <p class="text-sm font-medium text-slate-800">${item.q}</p>
+                    </div>
+                    <span class="text-xs font-mono font-bold text-slate-500 bg-white px-2 py-1 rounded border border-slate-200 shrink-0 ml-3">[${item.marks}M]</span>
+                </div>
+            `).join('');
+
+            // Render Answers
+            const aContainer = document.getElementById('station-answers-list');
+            aContainer.innerHTML = station.answers.map((ans, idx) => `
+                <div class="flex items-start justify-between border-b border-emerald-200/70 pb-2.5 last:border-0 last:pb-0">
+                    <div class="flex items-start space-x-2.5">
+                        <span class="font-bold text-emerald-800">Q${idx + 1}:</span>
+                        <p class="text-slate-800">${ans.point}</p>
+                    </div>
+                    <span class="text-xs font-mono font-bold text-emerald-800 shrink-0 ml-3">+${ans.marks} pts</span>
+                </div>
+            `).join('');
+
+            document.getElementById('station-pearl').textContent = station.pearl;
+        }
+
+        function toggleAnswerKey() {
+            const keyDiv = document.getElementById('answer-key-content');
+            const btn = document.getElementById('btn-toggle-key');
+            if (keyDiv.classList.contains('hidden')) {
+                keyDiv.classList.remove('hidden');
+                btn.textContent = 'Hide Answer Key';
+            } else {
+                keyDiv.classList.add('hidden');
+                btn.textContent = 'Show Answer Key';
+            }
+        }
+
+        // =========================================================================
+        // 5. TIMED EXAM SIMULATOR LOGIC
+        // =========================================================================
+        function launchCurrentInSimulator() {
+            switchTab('simulator');
+        }
+
+        function loadStationIntoSimulator(station) {
+            currentStation = station;
+            document.getElementById('sim-station-title').textContent = station.title;
+            document.getElementById('sim-subject-badge').textContent = station.subject;
+            document.getElementById('sim-usmle-badge').textContent = station.usmle;
+            document.getElementById('sim-vignette').textContent = station.vignette;
+            document.getElementById('sim-visual-desc').innerHTML = station.visualDesc;
+
+            const visContainer = document.getElementById('sim-visual-container');
+            if (station.graphData && station.graphData.series && station.graphData.series.length > 0) {
+                visContainer.innerHTML = `<div id="sim-d3-target" class="w-full h-56 p-1"></div>`;
+                renderMedicalGraph(document.getElementById('sim-d3-target'), station.graphData);
+            } else if (station.imageUrl) {
+                visContainer.innerHTML = `<img src="${station.imageUrl}" alt="Stimulus" class="w-full max-h-64 object-cover">`;
+            } else {
+                visContainer.innerHTML = getFallbackSVG(station.svgType, station.subject);
+            }
+
+            // Build student answer textboxes
+            const formContainer = document.getElementById('sim-questions-form');
+            formContainer.innerHTML = station.questions.map((item, idx) => `
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-bold text-slate-800">
+                        <span class="text-sky-600">Task ${idx + 1} (${item.marks} Marks):</span> ${item.q}
+                    </label>
+                    <textarea rows="2" placeholder="Type your concise OSPE response here..." 
+                        class="w-full rounded-xl border border-slate-300 bg-slate-50 p-2.5 text-sm focus:ring-2 focus:ring-sky-500 outline-none"></textarea>
+                </div>
+            `).join('');
+
+            // Reset grading panel
+            document.getElementById('sim-grading-panel').classList.add('hidden');
+            document.getElementById('btn-sim-submit').classList.remove('hidden');
+
+            // Start Timer
+            simTimeRemaining = station.timer;
+            simTimerPaused = false;
+            document.getElementById('btn-sim-pause').innerHTML = '<i class="fa-solid fa-pause"></i>';
+            startSimTimer();
+        }
+
+        function startSimTimer() {
+            clearInterval(simTimerInterval);
+            updateTimerDisplay();
+            simTimerInterval = setInterval(() => {
+                if (!simTimerPaused) {
+                    if (simTimeRemaining > 0) {
+                        simTimeRemaining--;
+                        updateTimerDisplay();
+                    } else {
+                        clearInterval(simTimerInterval);
+                        showToast("Station Bell! Time is up. Submitting response sheet.", "error");
+                        submitSimAnswers();
+                    }
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const mins = Math.floor(simTimeRemaining / 60).toString().padStart(2, '0');
+            const secs = (simTimeRemaining % 60).toString().padStart(2, '0');
+            const clockEl = document.getElementById('sim-timer-clock');
+            const boxEl = document.getElementById('sim-timer-box');
+            
+            clockEl.textContent = `${mins}:${secs}`;
+            if (simTimeRemaining <= 30) {
+                clockEl.classList.remove('text-sky-400');
+                clockEl.classList.add('text-red-400');
+                boxEl.classList.add('timer-critical');
+            } else {
+                clockEl.classList.add('text-sky-400');
+                clockEl.classList.remove('text-red-400');
+                boxEl.classList.remove('timer-critical');
+            }
+        }
+
+        function toggleSimTimer() {
+            simTimerPaused = !simTimerPaused;
+            document.getElementById('btn-sim-pause').innerHTML = simTimerPaused 
+                ? '<i class="fa-solid fa-play"></i>' 
+                : '<i class="fa-solid fa-pause"></i>';
+        }
+
+        function resetSimTimer() {
+            simTimeRemaining = currentStation.timer;
+            simTimerPaused = false;
+            startSimTimer();
+        }
+
+        function submitSimAnswers() {
+            clearInterval(simTimerInterval);
+            document.getElementById('btn-sim-submit').classList.add('hidden');
+            const gradingPanel = document.getElementById('sim-grading-panel');
+            gradingPanel.classList.remove('hidden');
+
+            const checklistContainer = document.getElementById('sim-checklist-items');
+            checklistContainer.innerHTML = currentStation.answers.map((ans, idx) => `
+                <label class="flex items-start space-x-3 p-3 bg-slate-50 hover:bg-emerald-50/50 rounded-xl border border-slate-200 cursor-pointer transition">
+                    <input type="checkbox" data-marks="${ans.marks}" onchange="recalculateSimScore()" class="sim-rubric-check mt-1 w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500">
+                    <div class="text-xs flex-grow">
+                        <span class="font-bold text-slate-900 block">Rubric Item ${idx + 1} (+${ans.marks} Marks)</span>
+                        <span class="text-slate-700">${ans.point}</span>
+                    </div>
+                </label>
+            `).join('');
+
+            document.getElementById('sim-pearl').textContent = currentStation.pearl;
+            recalculateSimScore();
+        }
+
+        function recalculateSimScore() {
+            const checkboxes = document.querySelectorAll('.sim-rubric-check');
+            let earned = 0;
+            let total = 0;
+            checkboxes.forEach(cb => {
+                const m = parseInt(cb.getAttribute('data-marks'), 10);
+                total += m;
+                if (cb.checked) earned += m;
+            });
+            document.getElementById('sim-score-display').textContent = `${earned} / ${total}`;
+        }
+
+        // =========================================================================
+        // 6. STATION REPOSITORY / BANK MANAGEMENT
+        // =========================================================================
+        function saveCurrentStation() {
+            const exists = stationBank.some(s => s.id === currentStation.id);
+            if (exists) {
+                showToast("This station is already saved in your Station Bank.", "info");
+                return;
+            }
+            stationBank.unshift(currentStation);
+            localStorage.setItem('medospe_stations', JSON.stringify(stationBank));
+            updateBankBadge();
+            renderStationBank();
+            showToast("Station saved to your MBBS Station Bank!", "success");
+        }
+
+        function updateBankBadge() {
+            document.getElementById('bank-count').textContent = stationBank.length;
+        }
+
+        function renderStationBank() {
+            const filter = document.getElementById('bank-filter-subject').value;
+            const grid = document.getElementById('bank-grid');
+            const filtered = filter === 'ALL' ? stationBank : stationBank.filter(s => s.subject === filter);
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-400 text-sm">No stations found for this subject filter. Generate one using the AI Generator!</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(st => `
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex flex-col justify-between hover:shadow-md transition">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-0.5 bg-sky-100 text-sky-800 text-[11px] font-bold rounded-md">${st.subject}</span>
+                            <span class="text-[11px] font-mono text-slate-500">${Math.floor(st.timer/60)} min</span>
+                        </div>
+                        <h3 class="font-bold text-slate-900 text-sm line-clamp-2">${st.title}</h3>
+                        <p class="text-xs text-slate-600 line-clamp-3">${st.vignette}</p>
+                    </div>
+                    <div class="pt-4 mt-4 border-t border-slate-200 flex items-center justify-between gap-2">
+                        <button onclick="openBankStation('${st.id}', 'generator')" class="flex-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold py-2 rounded-xl transition">
+                            View / Print
+                        </button>
+                        <button onclick="openBankStation('${st.id}', 'simulator')" class="flex-1 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold py-2 rounded-xl transition">
+                            Simulate
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openBankStation(id, targetTab) {
+            const found = stationBank.find(s => s.id === id);
+            if (!found) return;
+            currentStation = found;
+            const idxInCircuit = currentCircuit.findIndex(s => s.id === id);
+            if (idxInCircuit !== -1) {
+                activeCircuitIndex = idxInCircuit;
+            } else {
+                currentCircuit = [found];
+                activeCircuitIndex = 0;
+            }
+            renderCircuitTabs();
+            renderStationPreview(found);
+            switchTab(targetTab);
+        }
+
+        function setQuickTopic(topicText, subjectName) {
+            const topicInput = document.getElementById('input-topic');
+            const subjectSelect = document.getElementById('input-subject');
+            if (topicInput) topicInput.value = topicText;
+            if (subjectSelect && subjectName) subjectSelect.value = subjectName;
+        }
+
+        window.onload = function () {
+            updateBankBadge();
+            renderCircuitTabs();
+            renderStationPreview(currentStation);
+            renderStationBank();
+        };
+    </script>
+</body>
+</html>
