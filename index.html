@@ -112,17 +112,29 @@
 
                     <form onsubmit="handleGenerateOSPE(event)" class="space-y-4">
                         <!-- Gemini API Key (For External Hosting e.g. Vercel / GitHub Pages) -->
-                        <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-1.5">
+                        <div id="api-key-box" class="bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-2 transition-colors">
                             <div class="flex items-center justify-between">
                                 <label for="input-api-key" class="block text-xs font-bold uppercase tracking-wider text-amber-900">
-                                    <i class="fa-solid fa-key mr-1 text-amber-600"></i>Gemini API Key (For Vercel/Web)
+                                    <i class="fa-solid fa-key mr-1 text-amber-600"></i>Gemini API Key
                                 </label>
-                                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[10px] font-semibold text-sky-700 hover:underline">Get Free Key</a>
+                                <span id="api-key-badge" class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200/80 text-amber-900">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                    <span>Not Set</span>
+                                </span>
                             </div>
-                            <input type="password" id="input-api-key" oninput="saveApiKey(this.value)"
-                                placeholder="Paste AIzaSy... key when hosted on Vercel"
-                                class="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-800 focus:ring-2 focus:ring-amber-500 outline-none">
-                            <p class="text-[10px] text-amber-800 leading-snug">Required when deployed on GitHub/Vercel. Stored locally in your browser.</p>
+                            <div class="flex items-center space-x-1.5">
+                                <input type="password" id="input-api-key" oninput="saveApiKey(this.value)"
+                                    placeholder="Paste AIzaSy... key"
+                                    class="flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                                <button type="button" onclick="verifyGeminiApiKey()" id="btn-verify-key"
+                                    class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold transition shrink-0">
+                                    Test Key
+                                </button>
+                            </div>
+                            <div class="flex items-center justify-between text-[10px] text-amber-800">
+                                <span id="api-key-helper">Required on Vercel/GitHub. Saved in browser.</span>
+                                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="font-semibold text-sky-700 hover:underline shrink-0 ml-2">Get Key</a>
+                            </div>
                         </div>
 
                         <!-- MBBS Subject Selector -->
@@ -659,8 +671,72 @@
             const trimmed = (val || '').trim();
             if (trimmed) {
                 localStorage.setItem('bme_ospe_gemini_key', trimmed);
+                updateApiKeyIndicator(trimmed.startsWith('AIza') ? 'active' : 'entered');
             } else {
                 localStorage.removeItem('bme_ospe_gemini_key');
+                updateApiKeyIndicator('empty');
+            }
+        }
+
+        function updateApiKeyIndicator(state, customMsg = '') {
+            const box = document.getElementById('api-key-box');
+            const badge = document.getElementById('api-key-badge');
+            const helper = document.getElementById('api-key-helper');
+            if (!box || !badge || !helper) return;
+
+            if (state === 'verified' || state === 'active') {
+                box.className = 'bg-emerald-50/90 border border-emerald-300 rounded-xl p-3 space-y-2 transition-colors';
+                badge.className = 'inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-lime-300 animate-pulse"></span><span>${state === 'verified' ? 'Verified & Active' : 'Key Active'}</span>`;
+                helper.className = 'text-[10px] text-emerald-800 font-medium';
+                helper.textContent = customMsg || 'API key saved & active for OSPE & Image generation.';
+            } else if (state === 'entered') {
+                box.className = 'bg-sky-50/90 border border-sky-300 rounded-xl p-3 space-y-2 transition-colors';
+                badge.className = 'inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-600 text-white';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-white"></span><span>Key Entered</span>`;
+                helper.className = 'text-[10px] text-sky-800';
+                helper.textContent = customMsg || 'Key saved locally. Click "Test Key" to verify.';
+            } else if (state === 'invalid') {
+                box.className = 'bg-red-50/90 border border-red-300 rounded-xl p-3 space-y-2 transition-colors';
+                badge.className = 'inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-white"></span><span>Invalid Key</span>`;
+                helper.className = 'text-[10px] text-red-700 font-medium';
+                helper.textContent = customMsg || 'Key rejected by Gemini API. Check your key.';
+            } else {
+                box.className = 'bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-2 transition-colors';
+                badge.className = 'inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200/80 text-amber-900';
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>Not Set</span>`;
+                helper.className = 'text-[10px] text-amber-800';
+                helper.textContent = 'Required on Vercel/GitHub. Saved in browser.';
+            }
+        }
+
+        async function verifyGeminiApiKey() {
+            const key = getGeminiApiKey();
+            if (!key) {
+                updateApiKeyIndicator('empty');
+                showToast('Please paste a Gemini API key first.', 'error');
+                return;
+            }
+            const btn = document.getElementById('btn-verify-key');
+            const orig = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Testing...';
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(key)}`;
+                await fetchWithBackoff(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply OK' }] }] })
+                }, 1);
+                updateApiKeyIndicator('verified', 'Connection verified! Ready to generate OSPEs & images.');
+                showToast('Gemini API key verified & active!', 'success');
+            } catch (err) {
+                updateApiKeyIndicator('invalid', err.message || 'Could not verify key.');
+                showToast(`API Key check failed: ${err.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = orig;
             }
         }
 
@@ -981,7 +1057,8 @@ Generate an array of 5 distinct stations (Station 1 through Station 5), each wit
 
                     if (!useGraph && parsed.imagePrompt) {
                         statusText.textContent = `Rendering visual aid for Station ${idx + 1} of ${rawStations.length}...`;
-                        generatedImageUrl = await generateMedicalVisualImage(parsed.imagePrompt, parsed.title, subject, imageSubjectLens);
+                        const imgRes = await generateMedicalVisualImage(parsed.imagePrompt, parsed.title, subject, imageSubjectLens);
+                        generatedImageUrl = imgRes.url || '';
                     }
 
                     builtStations.push({
@@ -1089,37 +1166,51 @@ Generate an array of 5 distinct stations (Station 1 through Station 5), each wit
 
             const detailedPrompt = `Realistic, high-detail medical photography or clinical diagnostic visual on a clean white background, suitable for a USMLE / MBBS practical OSPE station. Primary Subject: ${subject}. Visual Subject Lens: ${effectiveLens}. ${lensNote} Topic: ${stationTitle}. Visual details: ${imagePrompt}. Crisp clinical clarity, realistic lighting, no watermarks or clutter.`;
 
-            const modelsToTry = [
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent',
-                'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-image:generateContent'
+            const keyQuery = apiKey ? `?key=${encodeURIComponent(apiKey)}` : '';
+            const attempts = [
+                {
+                    url: `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent${keyQuery}`,
+                    body: {
+                        contents: [{ role: 'user', parts: [{ text: detailedPrompt }] }],
+                        generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '4:3' } }
+                    }
+                },
+                {
+                    url: `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-image:generateContent${keyQuery}`,
+                    body: {
+                        contents: [{ parts: [{ text: detailedPrompt }] }],
+                        generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+                    }
+                },
+                {
+                    url: `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent${keyQuery}`,
+                    body: {
+                        contents: [{ parts: [{ text: detailedPrompt }] }],
+                        generationConfig: { responseModalities: ['IMAGE'] }
+                    }
+                }
             ];
 
-            for (const baseUrl of modelsToTry) {
+            let lastError = 'Image service unavailable';
+            for (const attempt of attempts) {
                 try {
-                    const imgData = await fetchWithBackoff(`${baseUrl}?key=${apiKey}`, {
+                    const imgData = await fetchWithBackoff(attempt.url, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            contents: [{
-                                parts: [{ text: detailedPrompt }]
-                            }],
-                            generationConfig: {
-                                responseModalities: ['TEXT', 'IMAGE'],
-                                imageConfig: { aspectRatio: '4:3' }
-                            }
-                        })
-                    }, 2);
+                        body: JSON.stringify(attempt.body)
+                    }, 1);
 
-                    const inlinePart = imgData?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+                    const parts = imgData?.candidates?.[0]?.content?.parts || [];
+                    const inlinePart = parts.find(p => p.inlineData?.data);
                     if (inlinePart?.inlineData?.data) {
                         const mime = inlinePart.inlineData.mimeType || 'image/png';
-                        return `data:${mime};base64,${inlinePart.inlineData.data}`;
+                        return { url: `data:${mime};base64,${inlinePart.inlineData.data}`, error: '' };
                     }
                 } catch (err) {
-                    // Try next model fallback
+                    lastError = err.message || lastError;
                 }
             }
-            return '';
+            return { url: '', error: lastError };
         }
 
         async function regenerateStationImage() {
@@ -1132,27 +1223,32 @@ Generate an array of 5 distinct stations (Station 1 through Station 5), each wit
             btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Generating...`;
 
             try {
-                const promptText = currentStation.imagePrompt || `${currentStation.title} — ${currentStation.visualDesc}`;
-                const newImgUrl = await generateMedicalVisualImage(promptText, currentStation.title, currentStation.subject, chosenLens);
-                if (!newImgUrl) {
-                    showToast("Could not generate a new image right now. Please try again.", "error");
+                const plainDesc = (currentStation.visualDesc || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+                const promptText = currentStation.imagePrompt || `${currentStation.title} — ${plainDesc}`;
+                const result = await generateMedicalVisualImage(promptText, currentStation.title, currentStation.subject, chosenLens);
+                if (!result.url) {
+                    const apiKey = getGeminiApiKey();
+                    const errMsg = !apiKey
+                        ? "Missing Gemini API Key! Paste your API key in the top-left panel first."
+                        : `Image generation failed: ${result.error}`;
+                    showToast(errMsg, "error");
                     return;
                 }
 
                 // Switch current station to image mode so the newly generated real image is displayed
-                currentStation.imageUrl = newImgUrl;
+                currentStation.imageUrl = result.url;
                 currentStation.imageSubjectLens = chosenLens;
                 currentStation.graphData = null;
 
                 // Keep circuit & saved bank in sync if present
                 if (currentCircuit[activeCircuitIndex]) {
-                    currentCircuit[activeCircuitIndex].imageUrl = newImgUrl;
+                    currentCircuit[activeCircuitIndex].imageUrl = result.url;
                     currentCircuit[activeCircuitIndex].imageSubjectLens = chosenLens;
                     currentCircuit[activeCircuitIndex].graphData = null;
                 }
                 const bankIdx = stationBank.findIndex(s => s.id === currentStation.id);
                 if (bankIdx !== -1) {
-                    stationBank[bankIdx].imageUrl = newImgUrl;
+                    stationBank[bankIdx].imageUrl = result.url;
                     stationBank[bankIdx].imageSubjectLens = chosenLens;
                     stationBank[bankIdx].graphData = null;
                     localStorage.setItem('medospe_stations', JSON.stringify(stationBank));
@@ -1915,7 +2011,12 @@ Generate an array of 5 distinct stations (Station 1 through Station 5), each wit
         window.onload = function () {
             const savedKey = localStorage.getItem('bme_ospe_gemini_key');
             const keyInput = document.getElementById('input-api-key');
-            if (savedKey && keyInput) keyInput.value = savedKey;
+            if (savedKey && keyInput) {
+                keyInput.value = savedKey;
+                updateApiKeyIndicator(savedKey.startsWith('AIza') ? 'active' : 'entered');
+            } else {
+                updateApiKeyIndicator('empty');
+            }
             updateBankBadge();
             renderCircuitTabs();
             renderStationPreview(currentStation);
