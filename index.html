@@ -111,6 +111,20 @@
                     </div>
 
                     <form onsubmit="handleGenerateOSPE(event)" class="space-y-4">
+                        <!-- Gemini API Key (For External Hosting e.g. Vercel / GitHub Pages) -->
+                        <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <label for="input-api-key" class="block text-xs font-bold uppercase tracking-wider text-amber-900">
+                                    <i class="fa-solid fa-key mr-1 text-amber-600"></i>Gemini API Key (For Vercel/Web)
+                                </label>
+                                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[10px] font-semibold text-sky-700 hover:underline">Get Free Key</a>
+                            </div>
+                            <input type="password" id="input-api-key" oninput="saveApiKey(this.value)"
+                                placeholder="Paste AIzaSy... key when hosted on Vercel"
+                                class="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-800 focus:ring-2 focus:ring-amber-500 outline-none">
+                            <p class="text-[10px] text-amber-800 leading-snug">Required when deployed on GitHub/Vercel. Stored locally in your browser.</p>
+                        </div>
+
                         <!-- MBBS Subject Selector -->
                         <div>
                             <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">MBBS Subject</label>
@@ -635,6 +649,21 @@
         let uploadedLectureText = '';
         let uploadedLectureFileName = '';
 
+        function getGeminiApiKey() {
+            const inputEl = document.getElementById('input-api-key');
+            const val = inputEl ? inputEl.value.trim() : '';
+            return val || localStorage.getItem('bme_ospe_gemini_key') || '';
+        }
+
+        function saveApiKey(val) {
+            const trimmed = (val || '').trim();
+            if (trimmed) {
+                localStorage.setItem('bme_ospe_gemini_key', trimmed);
+            } else {
+                localStorage.removeItem('bme_ospe_gemini_key');
+            }
+        }
+
         // Configure PDF.js worker if loaded
         if (window.pdfjsLib) {
             window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -764,11 +793,18 @@
                 try {
                     const response = await fetch(url, options);
                     if (!response.ok) {
-                        throw new Error(`HTTP ${response.status}`);
+                        let errDetail = `HTTP ${response.status}`;
+                        try {
+                            const errJson = await response.json();
+                            if (errJson?.error?.message) errDetail = errJson.error.message;
+                        } catch (_) {}
+                        const err = new Error(errDetail);
+                        err.status = response.status;
+                        throw err;
                     }
                     return await response.json();
                 } catch (err) {
-                    if (attempt === maxRetries) throw err;
+                    if (err.status === 400 || err.status === 401 || err.status === 403 || attempt === maxRetries) throw err;
                     await new Promise(res => setTimeout(res, delay));
                     delay *= 2;
                 }
@@ -801,7 +837,7 @@
                 ? `Analyzing "${uploadedLectureFileName}" & Generating 5-Station OSPE Circuit...`
                 : `Generating 5-Station ${subject} USMLE OSPE Circuit on "${topic}"...`;
 
-            const apiKey = "";
+            const apiKey = getGeminiApiKey();
             const textApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
             const systemPrompt = `You are a Senior Medical Educator and USMLE Item Writer designing a complete 5-Station Objective Structured Practical Examination (OSPE) circuit for MBBS students.
@@ -976,7 +1012,10 @@ Generate an array of 5 distinct stations (Station 1 through Station 5), each wit
                 showToast(`Generated ${builtStations.length} USMLE OSPE stations! Ready to preview or download as .DOCX.`, "success");
 
             } catch (error) {
-                showToast("Could not connect to AI service. Please try again.", "error");
+                const msg = !apiKey
+                    ? "Missing Gemini API Key! Paste your Google AI Studio API key in the top-left field to run on Vercel/GitHub."
+                    : `AI Service Error: ${error.message}`;
+                showToast(msg, "error");
             } finally {
                 btn.disabled = false;
                 btn.classList.remove('opacity-60', 'cursor-not-allowed');
@@ -1036,7 +1075,7 @@ Generate an array of 5 distinct stations (Station 1 through Station 5), each wit
         }
 
         async function generateMedicalVisualImage(imagePrompt, stationTitle, subject, imageSubjectLens = 'AUTO') {
-            const apiKey = "";
+            const apiKey = getGeminiApiKey();
             const effectiveLens = (imageSubjectLens && imageSubjectLens !== 'AUTO') ? imageSubjectLens : subject;
             const lensGuidanceMap = {
                 'Microbiology (Bacterial / Viral / Fungal)': 'Focus specifically on microbiological etiology—such as bacterial morphology/Gram or acid-fast stain, viral cytopathic/ultrastructural or serological/diagnostic visual features, or fungal hyphae/yeast forms related to the clinical case.',
@@ -1874,6 +1913,9 @@ Generate an array of 5 distinct stations (Station 1 through Station 5), each wit
         }
 
         window.onload = function () {
+            const savedKey = localStorage.getItem('bme_ospe_gemini_key');
+            const keyInput = document.getElementById('input-api-key');
+            if (savedKey && keyInput) keyInput.value = savedKey;
             updateBankBadge();
             renderCircuitTabs();
             renderStationPreview(currentStation);
